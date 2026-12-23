@@ -78,7 +78,7 @@
     <label>Add a note <small>(optional)</small></label>
     <textarea id="spareNote" maxlength="500"></textarea>
     <label>Save note to</label>
-    <select id="statusField" style="width:100%;padding:10px"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
+    <select id="spareField" style="width:100%;padding:10px"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
     <div class="spare-actions">
       <button class="btn btn-cancel" id="spareCancelBtn" type="button">Cancel</button>
       <button class="btn btn-submit" id="spareSubmitBtn" type="button">Submit</button>
@@ -92,6 +92,8 @@
     
     <label>Add a note <small>(optional)</small></label>
     <textarea id="statusNote" maxlength="500"></textarea>
+    <label>Save note to</label>
+    <select id="statusField"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
     <div class="spare-actions">
       <button class="btn btn-cancel" id="statusCancelBtn" type="button">Cancel</button>
       <button class="btn btn-submit" id="statusSubmitBtn" type="button">Update</button>
@@ -141,7 +143,7 @@
     current.fields.forEach(function (f) {
       var row = document.createElement('div'); row.className = 'row';
       var b = document.createElement('b'); b.textContent = f[0];
-      var s = document.createElement('span'); row.appendChild(b); row.appendChild(s); setValue(s, f[1]);.
+      var s = document.createElement('span'); row.appendChild(b); row.appendChild(s); setValue(s, f[1]); body.appendChild(row);
     });
     document.getElementById('btns').style.display = 'flex';
     document.getElementById('finishBtn').style.display = 'block';
