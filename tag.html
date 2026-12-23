@@ -93,7 +93,7 @@
     <label>Add a note <small>(optional)</small></label>
     <textarea id="statusNote" maxlength="500"></textarea>
     <label>Save note to</label>
-    <select id="statusField"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
+    <select id="statusField"><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
     <label for="statusRemark">Remarks <small>(optional)</small></label>
     <textarea id="statusRemark" maxlength="500"></textarea>
     <div class="spare-actions">
@@ -133,15 +133,18 @@
   function setValue(span, text) {
     var row = span.parentNode, old = row.querySelector('.more');
     if (old) old.remove();
-    span.textContent = text; span.className = '';
-    if (String(text).length <= 160 && String(text).split('\n').length <= 4) return;
-    span.className = 'clamp';
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'more'; b.textContent = '▼ View more';
-    b.onclick = function () {
-      b.textContent = span.classList.toggle('clamp') ? '▼ View more' : '▲ View less';
-    };
-    row.appendChild(b);
+    span.textContent = text; span.className = 'clamp';
+    // Checked after the row is on screen, so it counts the rows really shown (wrapped ones too)
+    requestAnimationFrame(function () {
+      if (row.querySelector('.more')) return;
+      if (span.scrollHeight <= span.clientHeight + 1) { span.className = ''; return; }
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'more'; b.textContent = '▼ View more';
+      b.onclick = function () {
+        b.textContent = span.classList.toggle('clamp') ? '▼ View more' : '▲ View less';
+      };
+      row.appendChild(b);
+    });
   }
   function noteParams(p) {
     return '&note=' + encodeURIComponent(document.getElementById(p + 'Note').value.trim()) +
@@ -359,9 +362,8 @@
   // "Save note to" follows the chosen status (can still be changed by hand)
   function setNoteTarget() {
     var v = statusSelect.value;
-    var toIssue = ['In Progress', 'Pending PO', 'Awaiting Manufacturer Repair', 'Reconditioned Unit'];
     document.getElementById('statusField').value =
-      v === 'Completed' ? 'action' : (toIssue.indexOf(v) > -1 ? 'issue' : 'notes');
+      v === 'Completed' ? 'action' : 'issue';
   }
   statusSelect.addEventListener('change', setNoteTarget);
 
