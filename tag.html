@@ -94,9 +94,22 @@
     <textarea id="statusNote" maxlength="500"></textarea>
     <label>Save note to</label>
     <select id="statusField"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
+    <label for="statusRemark">Remarks <small>(optional)</small></label>
+    <textarea id="statusRemark" maxlength="500"></textarea>
     <div class="spare-actions">
       <button class="btn btn-cancel" id="statusCancelBtn" type="button">Cancel</button>
       <button class="btn btn-submit" id="statusSubmitBtn" type="button">Update</button>
+    </div>
+  </div>
+
+  <div class="spare-form" id="finishForm">
+    <h2>✅ Finish Repair</h2>
+    <div id="finishAsk" style="font-size:14px"></div>
+    <label for="finishNote">Action Taken note <small>(optional)</small></label>
+    <textarea id="finishNote" maxlength="500"></textarea>
+    <div class="spare-actions">
+      <button class="btn btn-cancel" id="finishCancelBtn" type="button">Cancel</button>
+      <button class="btn btn-finish" id="finishSubmitBtn" type="button">Continue</button>
     </div>
   </div>
 
@@ -220,29 +233,49 @@
   });
 
   // ── Finish Repair (no PIN) ──
+  var finishForm = document.getElementById('finishForm');
+  var finishNote = document.getElementById('finishNote');
+
   document.getElementById('finishBtn').addEventListener('click', function () {
-    var btn = this;
     var job = getField('Job Code');
     if (!job) { showMsg('err', 'No job code found.'); return; }
     var targetLabel = /^IH-/i.test(job) ? 'Finish Repair' : 'Finish Repair & Wait for delivery arrangement';
-    if (!confirm('Mark ' + job + ' as "' + targetLabel + '"?')) return;
-    
+    document.getElementById('spareForm').classList.remove('show');
+    document.getElementById('statusForm').classList.remove('show');
+    document.getElementById('finishAsk').textContent = 'Mark ' + job + ' as "' + targetLabel + '"?';
+    finishForm.classList.add('show');
+    finishForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  document.getElementById('finishCancelBtn').addEventListener('click', function () {
+    finishForm.classList.remove('show');
+    finishNote.value = '';
+  });
+
+  document.getElementById('finishSubmitBtn').addEventListener('click', function () {
+    var btn = this;
+    var job = getField('Job Code');
+    if (!job) { showMsg('err', 'No job code found.'); return; }
     btn.disabled = true; btn.textContent = '⏳ Saving…';
-    fetch(APP_URL + '?page=finishrepair&job=' + encodeURIComponent(job))
+    fetch(APP_URL + '?page=finishrepair&job=' + encodeURIComponent(job) +
+          '&note=' + encodeURIComponent(finishNote.value.trim()) + '&field=action')
     .then(function (r) { return r.text(); })
     .then(function (t) {
       try { return JSON.parse(t); }
       catch (e) { throw new Error('Server did not return JSON. Check the deployment is "Anyone" and up to date.'); }
     })
     .then(function (res) {
-      btn.disabled = false; btn.textContent = '✅ Finish Repair';
+      btn.disabled = false; btn.textContent = 'Continue';
       if (!res.ok) { showMsg('err', res.error || 'Failed.'); return; }
       showMsg('ok', '✓ ' + job + ' status updated to: ' + res.status);
       setField('Status', res.status);
       notify(job, res.status);
+      finishNote.value = '';
+      finishForm.classList.remove('show');
+      loadDoInfo();
     })
     .catch(function (e) {
-      btn.disabled = false; btn.textContent = '✅ Finish Repair';
+      btn.disabled = false; btn.textContent = 'Continue';
       showMsg('err', 'Network error: ' + e.message);
     });
   });
@@ -255,6 +288,7 @@
 
   document.getElementById('spareBtn').addEventListener('click', function () {
     document.getElementById('statusForm').classList.remove('show');
+    document.getElementById('finishForm').classList.remove('show');
     spareForm.classList.toggle('show');
     if (spareForm.classList.contains('show')) {
       spareForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -319,10 +353,21 @@
       var o = document.createElement('option'); o.value = s; o.textContent = s;
       statusSelect.appendChild(o);
     });
+    setNoteTarget();
   }
+
+  // "Save note to" follows the chosen status (can still be changed by hand)
+  function setNoteTarget() {
+    var v = statusSelect.value;
+    var toIssue = ['In Progress', 'Pending PO', 'Awaiting Manufacturer Repair', 'Reconditioned Unit'];
+    document.getElementById('statusField').value =
+      v === 'Completed' ? 'action' : (toIssue.indexOf(v) > -1 ? 'issue' : 'notes');
+  }
+  statusSelect.addEventListener('change', setNoteTarget);
 
   document.getElementById('statusBtn').addEventListener('click', function () {
     spareForm.classList.remove('show');
+    document.getElementById('finishForm').classList.remove('show');
     statusForm.classList.toggle('show');
     if (statusForm.classList.contains('show')) statusForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
@@ -339,7 +384,8 @@
 
     statusSubmit.disabled = true; statusSubmit.textContent = '⏳ Saving…';
     fetch(APP_URL + '?page=updatestatus&job=' + encodeURIComponent(job) +
-          '&status=' + encodeURIComponent(status) + noteParams('status'))        
+          '&status=' + encodeURIComponent(status) + noteParams('status') +
+          '&remark=' + encodeURIComponent(document.getElementById('statusRemark').value.trim()))        
     .then(function (r) { return r.text(); })
     .then(function (t) {
       try { return JSON.parse(t); }
@@ -356,6 +402,7 @@
       document.getElementById('statusNote').value = '';
       loadDoInfo();
       
+      document.getElementById('statusRemark').value = '';
       statusForm.classList.remove('show');
     })
     .catch(function (e) {
