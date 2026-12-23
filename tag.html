@@ -50,6 +50,10 @@
   .spare-actions .btn{min-width:0}
   .btn-submit{background:#e8710a}
   .btn-cancel{background:#f0f0f0;color:#444}
+
+  .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .more{background:none;border:none;color:#667eea;font-weight:700;padding:4px 0;cursor:pointer}
+  .spare-form textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #dadce0;border-radius:6px;font:14px inherit;min-height:70px}
 </style></head>
 <body>
 <div class="card">
@@ -67,10 +71,14 @@
 
   <div class="spare-form" id="spareForm">
     <h2>🔧 Spare Part Request</h2>
-    <label for="spareName">Spare Part Name</label>
+    <label for="spareName">Spare Part Name <small>(optional)</small></label>
     <input type="text" id="spareName" maxlength="200" autocomplete="off" placeholder="e.g. Optical Module">
     <label for="spareNumber">Spare Part Number <small>(optional)</small></label>
     <input type="text" id="spareNumber" maxlength="100" autocomplete="off" placeholder="e.g. 80005-203-002D">
+    <label>Add a note <small>(optional)</small></label>
+    <textarea id="spareNote" maxlength="500"></textarea>
+    <label>Save note to</label>
+    <select id="statusField" style="width:100%;padding:10px"><option value="notes">Notes / Remarks</option><option value="issue">Issue Description</option><option value="action">Action Taken</option></select>
     <div class="spare-actions">
       <button class="btn btn-cancel" id="spareCancelBtn" type="button">Cancel</button>
       <button class="btn btn-submit" id="spareSubmitBtn" type="button">Submit</button>
@@ -81,6 +89,9 @@
     <h2>🔄 Update Status</h2>
     <label for="statusSelect">New Status</label>
     <select id="statusSelect"></select>
+    
+    <label>Add a note <small>(optional)</small></label>
+    <textarea id="statusNote" maxlength="500"></textarea>
     <div class="spare-actions">
       <button class="btn btn-cancel" id="statusCancelBtn" type="button">Cancel</button>
       <button class="btn btn-submit" id="statusSubmitBtn" type="button">Update</button>
@@ -104,6 +115,24 @@
   var title = document.getElementById('title');
   var current = { type: '', fields: [] };
 
+  function setValue(span, text) {
+    var row = span.parentNode, old = row.querySelector('.more');
+    if (old) old.remove();
+    span.textContent = text; span.className = '';
+    if (String(text).length <= 160 && String(text).split('\n').length <= 4) return;
+    span.className = 'clamp';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'more'; b.textContent = '▼ View more';
+    b.onclick = function () {
+      b.textContent = span.classList.toggle('clamp') ? '▼ View more' : '▲ View less';
+    };
+    row.appendChild(b);
+  }
+  function noteParams(p) {
+    return '&note=' + encodeURIComponent(document.getElementById(p + 'Note').value.trim()) +
+           '&field=' + document.getElementById(p + 'Field').value;
+  }
+  
   function render(type, fields) {
     fields = fields.map(function (f) { return f[0] === 'Status' ? ['Status', 'Loading…'] : f; });
     current = { type: type, fields: fields.filter(function (f) { return f[1]; }) };
@@ -112,8 +141,7 @@
     current.fields.forEach(function (f) {
       var row = document.createElement('div'); row.className = 'row';
       var b = document.createElement('b'); b.textContent = f[0];
-      var s = document.createElement('span'); s.textContent = f[1];
-      row.appendChild(b); row.appendChild(s); body.appendChild(row);
+      var s = document.createElement('span'); row.appendChild(b); row.appendChild(s); setValue(s, f[1]);.
     });
     document.getElementById('btns').style.display = 'flex';
     document.getElementById('finishBtn').style.display = 'block';
@@ -143,7 +171,7 @@
     var found = false;
     body.querySelectorAll('.row').forEach(function (r) {
       if (r.querySelector('b').textContent === label) {
-        r.querySelector('span').textContent = value;
+        setValue(r.querySelector('span'), value);
         found = true;
       }
     });
@@ -152,6 +180,7 @@
       var b = document.createElement('b'); b.textContent = label;
       var s = document.createElement('span'); s.textContent = value;
       row.appendChild(b); row.appendChild(s);
+      setValue(s, value);
       var statusRow = null;
       body.querySelectorAll('.row').forEach(function (r) {
         if (r.querySelector('b').textContent === 'Status') statusRow = r;
@@ -241,12 +270,11 @@
     var name = spareName.value.trim();
     var number = spareNumber.value.trim();
     if (!job) { showMsg('err', 'No job code found.'); return; }
-    if (!name) { showMsg('err', 'Please enter the spare part name.'); spareName.focus(); return; }
 
     spareSubmit.disabled = true; spareSubmit.textContent = '⏳ Saving…';
     fetch(APP_URL + '?page=sparepart&job=' + encodeURIComponent(job) +
           '&name=' + encodeURIComponent(name) +
-          '&number=' + encodeURIComponent(number))
+          '&number=' + encodeURIComponent(number) + noteParams('spare'))
     .then(function (r) { return r.text(); })
     .then(function (t) {
       try { return JSON.parse(t); }
@@ -259,7 +287,13 @@
       setField('Status', res.status);
       setField('Spare Part Request', res.sparePartRequest);
       notify(job, res.status, name);
-      spareName.value = ''; spareNumber.value = '';
+      
+      document.getElementById('spareNote').value = '';
+      document.getElementById('statusNote').value = '';
+      loadDoInfo();
+      
+      spareName.value = '';
+      spareNumber.value = '';
       spareForm.classList.remove('show');
     })
     .catch(function (e) {
@@ -303,7 +337,7 @@
 
     statusSubmit.disabled = true; statusSubmit.textContent = '⏳ Saving…';
     fetch(APP_URL + '?page=updatestatus&job=' + encodeURIComponent(job) +
-          '&status=' + encodeURIComponent(status))
+          '&status=' + encodeURIComponent(status) + noteParams('status'))        
     .then(function (r) { return r.text(); })
     .then(function (t) {
       try { return JSON.parse(t); }
@@ -315,6 +349,11 @@
       showMsg('ok', '✓ ' + job + ' status updated to: ' + res.status);
       setField('Status', res.status);
       notify(job, res.status);
+
+      document.getElementById('spareNote').value = '';
+      document.getElementById('statusNote').value = '';
+      loadDoInfo();
+      
       statusForm.classList.remove('show');
     })
     .catch(function (e) {
@@ -340,24 +379,21 @@
 
   function loadDoInfo() {
     var job = getField('Job Code');
-    if (!job || current.type !== 'IO') return;
-
-    infoPanel.classList.add('show');
-    infoBody.textContent = '⏳ Loading…';
+    if (!job) return;
+    var isIO = current.type === 'IO';
+    if (isIO) { infoPanel.classList.add('show'); infoBody.textContent = '⏳ Loading…'; }
     fetch(APP_URL + '?page=doinfo&job=' + encodeURIComponent(job) + '&_=' + Date.now())
-    .then(function (r) { return r.text(); })
-    .then(function (t) {
-      try { return JSON.parse(t); }
-      catch (e) { throw new Error('Server did not return JSON. Check the deployment is up to date.'); }
-    })
-    .then(function (res) {
-      if (!res.ok) { infoBody.textContent = '⚠️ ' + (res.error || 'Could not load.'); return; }
-      infoBody.innerHTML = '';
-      infoBody.appendChild(infoRow('Job Sheet No.', res.jobSheetNo));
-      infoBody.appendChild(infoRow('DO No.', res.doNo));
-      infoBody.appendChild(infoRow('Purchase Date', res.purchaseDate));
-    })
-    .catch(function (e) { infoBody.textContent = '⚠️ ' + e.message; });
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || 'Could not load.');
+        Object.keys(res.fields || {}).reverse().forEach(function (k) { setField(k, res.fields[k]); });
+        if (!isIO) return;
+        infoBody.innerHTML = '';
+        infoBody.appendChild(infoRow('Job Sheet No.', res.jobSheetNo));
+        infoBody.appendChild(infoRow('DO No.', res.doNo));
+        infoBody.appendChild(infoRow('Purchase Date', res.purchaseDate));
+      })
+      .catch(function (e) { showMsg('err', 'Latest details not loaded: ' + e.message); if (isIO) infoBody.textContent = '⚠️ ' + e.message; });
   }
 
   var liveBadge = document.createElement('div');
