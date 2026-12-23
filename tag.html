@@ -118,14 +118,6 @@
 <script>
 (function () {
   var APP_URL = 'https://script.google.com/macros/s/AKfycbzKcSPUeDFPFCz5XXwlkSap_7W1lyFxX4mOt3CibUYMEW2RzXLe9_fc1-1BNHm_n5TvSQ/exec';
-  var JOBSCOPE_URL = 'https://script.google.com/macros/s/AKfycbw_iYEbpB7b5rBBBiSsHoMaO8Tv6ivTQk6YhRMiCo5Sd1bUyHoCb646FX7apMfjYvrqpQ/exec';
-  function notify(job, status, part) {
-    try {
-      fetch(JOBSCOPE_URL + '?page=notify&job=' + encodeURIComponent(job) +
-            '&status=' + encodeURIComponent(status || '') +
-            '&part=' + encodeURIComponent(part || ''), { mode: 'no-cors' }).catch(function () {});
-    } catch (e) {}
-  }
   var body  = document.getElementById('body');
   var title = document.getElementById('title');
   var current = { type: '', fields: [] };
@@ -272,7 +264,6 @@
       if (!res.ok) { showMsg('err', res.error || 'Failed.'); return; }
       showMsg('ok', '✓ ' + job + ' status updated to: ' + res.status);
       setField('Status', res.status);
-      notify(job, res.status);
       finishNote.value = '';
       finishForm.classList.remove('show');
       loadDoInfo();
@@ -325,7 +316,6 @@
       showMsg('ok', '✓ ' + job + ' status updated to: ' + res.status);
       setField('Status', res.status);
       setField('Spare Part Request', res.sparePartRequest);
-      notify(job, res.status, name);
       
       document.getElementById('spareNote').value = '';
       document.getElementById('statusNote').value = '';
@@ -398,7 +388,6 @@
       if (!res.ok) { showMsg('err', res.error || 'Failed.'); return; }
       showMsg('ok', '✓ ' + job + ' status updated to: ' + res.status);
       setField('Status', res.status);
-      notify(job, res.status);
 
       document.getElementById('spareNote').value = '';
       document.getElementById('statusNote').value = '';
