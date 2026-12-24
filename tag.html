@@ -63,7 +63,10 @@
   
   :focus-visible{outline:3px solid #4c9aa8;outline-offset:2px}
   @media (max-width:360px){.row{grid-template-columns:1fr}.more{grid-column:1}}
-  
+
+ h1 small{display:block;font-size:13px;font-weight:400;opacity:.85}
+ h1.open::after{background:#2fd067;border-color:#c4f5d6}
+ h1.moved::after{background:#9aa8ad;border-color:#d5dee2}
 </style></head>
 <body>
 <div class="card">
@@ -155,6 +158,7 @@
   
   function render(type, fields) {
     fields = fields.map(function (f) { return f[0] === 'Status' ? ['Status', 'Loading…'] : f; });
+    fields = fields.map(function (f) { return f[0] === 'Action Taken' && !f[1] ? [f[0], 'Loading…'] : f; });
     current = { type: type, fields: fields.filter(function (f) { return f[1]; }) };
     title.textContent = (type === 'IO' ? 'Internal Operation' : 'In House Equipment') + ' — Record Details';
     body.innerHTML = '';
@@ -464,6 +468,7 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.error || 'Could not load.');
+        res.fields['Action Taken'] = res.fields['Action Taken'] || 'Not recorded yet';
         Object.keys(res.fields || {}).reverse().forEach(function (k) { setField(k, res.fields[k]); });
         if (!isIO) return;
         infoBody.innerHTML = '';
@@ -498,6 +503,15 @@
     if (!hit && status) current.fields.splice(1, 0, ['Status', status]);
   }
 
+   function setCase(moved, tab) {
+    title.className = moved ? 'moved' : 'open';
+    var s = title.querySelector('small') || title.appendChild(document.createElement('small'));
+    s.textContent = moved ? 'Closed, moved to ' + tab : 'Open in records';
+    ['finishBtn', 'spareBtn', 'statusBtn'].forEach(function (id) {
+      document.getElementById(id).style.display = moved ? 'none' : 'block';
+    });
+  }
+ 
   function refreshStatus() {
     var job = getField('Job Code');
     if (!job) return;
@@ -509,6 +523,7 @@
         catch (e) { throw new Error('Not JSON: ' + t.slice(0, 60).replace(/\s+/g, ' ')); }
         if (!res.ok) { liveBadge.textContent = '⚠️ ' + (res.error || 'Could not refresh status'); setLiveStatus('Unavailable'); return; }
         setLiveStatus(res.status);
+        setCase(res.moved, res.tab);
         liveBadge.textContent = '🟢 Live status · updated ' + new Date().toLocaleTimeString();
       })
       .catch(function (e) {
