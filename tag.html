@@ -78,6 +78,7 @@
   </div>
   <div class="btns" id="btns" style="display:none">
     <button class="btn btn-copy" id="copyBtn">📋 Copy Details</button>
+    <button class="btn btn-copy" id="picBtn" type="button">🖼️ Save Picture</button>
     <button class="btn btn-finish" id="finishBtn" style="display:none">✅ Finish Repair</button>
     <button class="btn btn-spare" id="spareBtn" style="display:none">🔧 Spare Part Request</button>
     <button class="btn btn-status" id="statusBtn" style="display:none">🔄 Update Status</button>  </div>
@@ -241,6 +242,67 @@
     }
   });
 
+   // ── Save Picture ──
+   document.getElementById('picBtn').addEventListener('click', function () {
+     var W = 800, PAD = 32, LABEL = 230, LINE = 32;
+     var c = document.createElement('canvas');
+     var x = c.getContext('2d');
+     var font = '22px "Segoe UI", Arial, sans-serif';
+ 
+     function wrap(text, max) {
+       var out = [];
+       String(text).split('\n').forEach(function (part) {
+         var line = '';
+         part.split(' ').forEach(function (word) {
+           var test = line ? line + ' ' + word : word;
+           if (x.measureText(test).width <= max) { line = test; return; }
+           if (line) out.push(line);
+           line = '';
+           Array.from(word).forEach(function (ch) {   // break very long words
+             if (x.measureText(line + ch).width > max) { out.push(line); line = ''; }
+             line += ch;
+           });
+         });
+         out.push(line);
+       });
+       return out;
+     }
+ 
+     x.font = font;
+     var rows = current.fields.map(function (f) {
+       var label = wrap(f[0], LABEL - 16), value = wrap(f[1], W - PAD * 2 - LABEL);
+       return { label: label, value: value, h: Math.max(label.length, value.length) * LINE + 20 };
+     });
+ 
+     c.width = W;
+     c.height = rows.reduce(function (sum, r) { return sum + r.h; }, 90 + PAD);
+     x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height);
+     x.fillStyle = '#14505c'; x.fillRect(0, 0, W, 90);
+     x.textBaseline = 'middle';
+     x.fillStyle = '#fff'; x.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+     x.fillText(title.firstChild.textContent, PAD, 45);
+ 
+     var y = 90;
+     x.font = font;
+     rows.forEach(function (r) {
+       x.fillStyle = '#647980';
+       r.label.forEach(function (t, i) { x.fillText(t, PAD, y + 26 + i * LINE); });
+       x.fillStyle = '#17303a';
+       r.value.forEach(function (t, i) { x.fillText(t, PAD + LABEL, y + 26 + i * LINE); });
+       y += r.h;
+       x.fillStyle = '#e1e9eb'; x.fillRect(PAD, y, W - PAD * 2, 1);
+     });
+ 
+     c.toBlob(function (blob) {
+       if (!blob) { showMsg('err', 'Could not create the picture.'); return; }
+       var a = document.createElement('a');
+       a.href = URL.createObjectURL(blob);
+       a.download = (getField('Job Code') || 'record') + '.png';
+       document.body.appendChild(a); a.click(); a.remove();
+       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+     }, 'image/png');
+   });
+ 
   // ── Finish Repair (no PIN) ──
   var finishForm = document.getElementById('finishForm');
   var finishNote = document.getElementById('finishNote');
