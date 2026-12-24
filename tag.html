@@ -436,9 +436,9 @@
   });
   
   // ── Update Status (everything except Finish Repair / In Progress / Waiting for Spare Part) ──
-  var STATUS_CHOICES_IO = ['In Progress', 'Completed', 'Awaiting Manufacturer Repair',
-                         'Reconditioned Unit', 'Pending PO'];
-  var STATUS_CHOICES_IH = ['Available', 'Missing', 'Unable to Fix', 'Completed'];
+ var STATUS_CHOICES_IO = ['In Progress', 'Awaiting Manufacturer Repair',
+                        'Reconditioned Unit', 'Pending PO'];
+ var STATUS_CHOICES_IH = ['Available', 'Missing', 'Unable to Fix'];
   var statusForm   = document.getElementById('statusForm');
   var statusSelect = document.getElementById('statusSelect');
   var statusSubmit = document.getElementById('statusSubmitBtn');
